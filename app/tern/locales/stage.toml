@@ -39509,6 +39509,9 @@ vi = "Đang kết nối tới {host}…"
 zh-Hans = "正在连接 {host}…"
 zh-Hant = "正在連線到 {host}…"
 
+[stage.received.new_chat]
+en = "New chat"
+
 [stage.received.no_chats]
 en = "No open chat takes pictures. Start an agent chat, then share again."
 ar = "لا توجد محادثة مفتوحة تقبل الصور. ابدأ محادثة مع وكيل، ثم شارك مرة أخرى."

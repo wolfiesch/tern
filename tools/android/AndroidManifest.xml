@@ -85,12 +85,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tern" />
             </intent-filter>
-            <!-- Pictures shared from another app (Photos, a screenshot, Files…):
-                 Tern copies them and asks which agent chat they go to. -->
+            <!-- Pictures, links and text shared from another app (Photos, a
+                 browser, Files…): Tern copies them and asks which agent chat
+                 they go to. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

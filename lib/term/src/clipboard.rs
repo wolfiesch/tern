@@ -981,6 +981,11 @@ impl Clipboard {
 		self.fulfill_read(read, granted)
 	}
 
+	/// Whether the program has yet to read a paste it was told of.
+	pub(crate) const fn paste_unread(&self) -> bool {
+		!self.pastes.is_empty()
+	}
+
 	/// The unsolicited paste event: while mode 5522 is set the terminal tells
 	/// the program which MIME types the paste holds and keeps `data` for it.
 	/// `one_time_password` must be freshly random; the first read using it

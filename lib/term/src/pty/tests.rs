@@ -1025,6 +1025,27 @@ fn paste_announces_an_event_in_mode_5522() {
 	);
 }
 
+/// omp reads one paste at a time: a second event before its read of the
+/// first would make it lose both.
+#[test]
+fn text_pasted_before_a_picture_was_read_is_bracketed() {
+	let mut term = echo_back("printf '\\033[?2004h\\033[?5522h';", 80);
+	assert!(wait_until(&mut term, Duration::from_secs(10), |term| term.screen().paste_events()));
+	term.paste("", vec![("image/png".into(), vec![0x89, b'P'])]);
+	term.paste("hi there!", Vec::new());
+	assert!(
+		wait_for_text(&mut term, "[200~hi there!", Duration::from_secs(10)),
+		"{}",
+		screen_text(&term)
+	);
+	assert_eq!(
+		screen_text(&term).matches("status=OK").count(),
+		1,
+		"only the picture is an event: {}",
+		screen_text(&term)
+	);
+}
+
 #[test]
 fn a_paste_event_offers_the_clipboards_other_flavors() {
 	let png = (String::from("image/png"), vec![0x89, b'P']);

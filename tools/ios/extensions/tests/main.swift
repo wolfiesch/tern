@@ -498,6 +498,20 @@ check(picked(["public.heic"]) == "public.heic → jpeg", "a HEIC alone is transc
 check(picked(["public.url", "public.tiff"]) == "public.tiff → jpeg", "the first image type is taken")
 check(picked(["com.adobe.pdf", "public.url"]) == nil, "an attachment without an image is passed over")
 
+check(Inbox.words(of: ["public.url"]) == .link, "a web link is a link")
+check(Inbox.words(of: ["public.plain-text", "public.url"]) == .link, "a link beside its text is a link")
+check(Inbox.words(of: ["public.utf8-plain-text"]) == .text, "plain text in an encoding is text")
+check(Inbox.words(of: ["public.file-url"]) == nil, "a file's own URL is no link")
+check(Inbox.words(of: ["com.adobe.pdf"]) == nil, "a document is neither link nor text")
+check(
+	Inbox.joined(["A post", " https://x.com/a/1\n"]) == "A post\nhttps://x.com/a/1",
+	"text and its link are a line each")
+check(
+	Inbox.joined(["https://x.com/a/1", "Look: https://x.com/a/1"]) == "Look: https://x.com/a/1",
+	"a link the text holds already is left out")
+check(Inbox.joined(["same", "same"]) == "same", "what is shared twice is kept once")
+check(Inbox.joined([" \n", ""]) == nil, "blank text is nothing")
+
 check(Inbox.name(suggested: "IMG_0001.HEIC", type: .jpeg) == "IMG_0001.jpeg", "a transcoded image takes its type's extension")
 check(Inbox.name(suggested: "Screenshot", type: .png) == "Screenshot.png", "a name without an extension gets one")
 check(Inbox.name(suggested: "trip.summer", type: .jpeg) == "trip.summer.jpeg", "an unknown extension is part of the name")
@@ -535,10 +549,16 @@ do {
 	try share.add(2, data: Data("third".utf8), name: "shot.png")
 	try share.add(0, copying: source, name: "shot.png")
 	try share.add(1, transcoding: CGImageSourceCreateWithURL(source as CFURL, nil)!, name: "photo.jpeg")
+	try share.write(text: "Ünï https://x.com")
 	check(listing(inbox) == ["." + share.id], "a share being written is hidden")
 	let complete = try share.commit()
 	check(listing(inbox) == [share.id] && complete.lastPathComponent == share.id, "a committed share is renamed to its id")
-	check(listing(complete) == ["0", "1", "2"], "each image is in the directory of its index")
+	check(
+		listing(complete) == ["0", "1", "2", "text"],
+		"each image is in the directory of its index, the text beside them")
+	check(
+		(try? String(contentsOf: complete.appendingPathComponent("text"), encoding: .utf8)) == "Ünï https://x.com",
+		"the text is written as UTF-8")
 	check(
 		listing(complete.appendingPathComponent("0")) == ["shot.png"]
 			&& listing(complete.appendingPathComponent("2")) == ["shot 2.png"],

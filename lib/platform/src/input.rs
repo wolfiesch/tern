@@ -443,13 +443,13 @@ pub enum Event {
 	/// The system asked the app to open a URL of a scheme it registered
 	/// (macOS `CFBundleURLTypes`); delivered to the key (or first) window.
 	OpenUrl(String),
-	/// Another app shared these files with this one through the system's
-	/// share sheet: Android's `ACTION_SEND` / `ACTION_SEND_MULTIPLE`, or what
-	/// the app's iOS share extension left in its app group's inbox. Each is a
-	/// copy in the app's own temporary storage, the app's to read and leave;
-	/// a later share clears the ones over a day old. Delivered to the key (or
-	/// first) window.
-	Received(Vec<PathBuf>),
+	/// Another app shared this with this one through the system's share
+	/// sheet: Android's `ACTION_SEND` / `ACTION_SEND_MULTIPLE`, or what the
+	/// app's iOS share extension left in its app group's inbox. Links arrive
+	/// in its text. Each file is a copy in the app's own temporary storage,
+	/// the app's to read and leave; a later share clears the ones over a day
+	/// old. Delivered to the key (or first) window.
+	Received(crate::ShareData),
 	/// Another launch of the app handed over its command line
 	/// ([`single_instance`](crate::single_instance)); delivered to the key
 	/// (or first) window.

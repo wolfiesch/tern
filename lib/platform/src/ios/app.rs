@@ -139,8 +139,8 @@ fn forward_launches() {
 /// Delivers each share the share extension left in the inbox as an
 /// [`Event::Received`].
 fn receive_shares() {
-	for files in inbox::drain() {
-		deliver(Event::Received(files));
+	for share in inbox::drain() {
+		deliver(Event::Received(share));
 	}
 }
 

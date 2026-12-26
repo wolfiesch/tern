@@ -47,6 +47,14 @@ your `authorized_keys`, so later connections need no code.
 On the phone's first screen, **Add a host by address** connects to a host
 you name instead of scanning a code.
 
+## Sharing to Tern
+
+Share a picture, a link or text from another app and choose **Tern** in the
+share sheet. Tern opens and asks where it goes: **New chat** starts an agent
+on the computer you are viewing, in the directory a new block would start in;
+below it are your open agent chats. What you shared waits in the prompt, so
+you can add to it before you send it.
+
 ## Notifications and the Live Activity
 
 A paired computer reaches the phone while Tern is closed there:

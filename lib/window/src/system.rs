@@ -22,7 +22,7 @@
 //! answer them deterministically through the extension's words ([`commands`]:
 //! `dialog open /a`, `dialog button 1 checked`, `notification-click ID`,
 //! `global-shortcut ACCEL`, `global-input key`, `permission accessibility
-//! on`, `open-files`, `receive PATH`, `power lock`, `push-token TOKEN`,
+//! on`, `open-files`, `receive --text TEXT`, `power lock`, `push-token TOKEN`,
 //! `live-activity-answer ID ASK ANSWER`, `share-finish SERVICE`, …);
 //! registration there only flips the recorded state.
 //!
@@ -162,7 +162,7 @@ pub(crate) fn system_event(event: Event) -> Result<SystemEvent, Event> {
 		},
 		Event::OpenFiles(paths) => SystemEvent::OpenFiles(paths),
 		Event::OpenUrl(url) => SystemEvent::OpenUrl(url),
-		Event::Received(paths) => SystemEvent::Received(paths),
+		Event::Received(share) => SystemEvent::Received(share),
 		Event::SecondInstance { args, cwd } => SystemEvent::SecondInstance { args, cwd },
 		Event::GlobalShortcut(accelerator) => SystemEvent::GlobalShortcut(accelerator),
 		Event::GlobalInput(input) => SystemEvent::GlobalInput(input),
@@ -265,11 +265,11 @@ pub enum SystemEvent {
 	/// The system asked the app to open a URL of a scheme it registered
 	/// (also `--open-url` on the launch's or a second launch's command line).
 	OpenUrl(String),
-	/// Another app shared these files with this one through the system's
-	/// share sheet (iOS and Android): copies in the app's temporary storage,
-	/// the app's to read
+	/// Another app shared this with this one through the system's share
+	/// sheet (iOS and Android): links and text in its text, files as copies
+	/// in the app's temporary storage, the app's to read
 	/// ([`Event::Received`](stencil_platform::Event::Received)).
-	Received(Vec<PathBuf>),
+	Received(ShareData),
 	/// Another launch handed over its command line (`single_instance` in
 	/// [`#[app]`](crate::app)); its `--open-url` / `--open-file`
 	/// requests follow as [`SystemEvent::OpenUrl`] / [`SystemEvent::OpenFiles`].

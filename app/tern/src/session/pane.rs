@@ -774,7 +774,7 @@ impl Pane {
 
 	/// A dialog can be the prerequisite for the editor becoming sendable.
 	/// Its keystrokes and pastes must go to it, never into a pending prompt.
-	fn prerequisite(surface: &stencil_term::Surface) -> bool {
+	pub(crate) fn prerequisite(surface: &stencil_term::Surface) -> bool {
 		use stencil_term::surface::{Kind, part};
 		let doc = surface.doc();
 		if doc

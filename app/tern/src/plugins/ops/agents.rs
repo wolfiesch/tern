@@ -200,6 +200,38 @@ enum Delivery {
 	Pty,
 }
 
+/// Whether `node` is a field that takes text.
+fn editable(node: &Node) -> bool {
+	matches!(node.kind(), Kind::Editor | Kind::Input)
+		&& node.props().get("readonly").and_then(Json::as_bool) != Some(true)
+		&& node.props().get("disabled").and_then(Json::as_bool) != Some(true)
+}
+
+/// Whether a paste into `pane` lands in its program's prompt as a draft.
+///
+/// That is the focused editor of a surface's prompt composer with no dialog
+/// over it, or the prompt of a program without a surface that brackets pastes
+/// (another would take their line breaks as Enter).
+pub fn takes_draft(pane: &Pane) -> bool {
+	if pane.hibernated || pane.waking || pane.handing_over() {
+		return false;
+	}
+	let Some(term) = pane.term.as_ref().filter(|_| pane.alive()) else {
+		return false;
+	};
+	let screen = term.screen();
+	if let Some(surface) = screen.surfaces().live() {
+		let doc = surface.doc();
+		return surface.state() == stencil_term::SurfaceState::Live
+			&& !Pane::prerequisite(surface)
+			&& doc
+				.focus()
+				.and_then(|id| doc.get(id))
+				.is_some_and(|node| editable(node) && part::in_prompt_composer(doc, node));
+	}
+	pane.plugin.is_none() && screen.bracketed_paste() && pane.at_prompt()
+}
+
 /// Whether the program can accept this prompt, not merely edit its composer.
 ///
 /// A chat ([`Surface::chat`]) and omp take it only through the TSP `send`
@@ -238,9 +270,7 @@ fn ready(pane: &Pane, prompt: &str) -> Result<Option<Delivery>, String> {
 		}
 		let doc = surface.doc();
 		let target_ready = |node: &Node| {
-			matches!(node.kind(), Kind::Editor | Kind::Input)
-				&& node.props().get("readonly").and_then(Json::as_bool) != Some(true)
-				&& node.props().get("disabled").and_then(Json::as_bool) != Some(true)
+			editable(node)
 				&& (!surfaces.features().send
 					|| node.props().get("sendable").and_then(Json::as_bool) == Some(true))
 		};

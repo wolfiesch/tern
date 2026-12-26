@@ -1354,6 +1354,9 @@ impl Terminal {
 	/// is told the paste holds `text/plain` (when there is text, or nothing
 	/// else) and the `flavors`, and reads one with an OSC 5522 request
 	/// carrying a fresh one-time password, which the screen answers itself.
+	/// Text alone goes bracketed instead, when mode 2004 is on too, while the
+	/// program has yet to read an earlier paste: omp reads one at a time, and
+	/// a second event makes it lose both.
 	/// Without the mode, the text goes to the program directly — bracketed
 	/// with `ESC [ 200 ~` … `ESC [ 201 ~` when it enabled mode 2004 — and
 	/// the flavors are dropped. A remote terminal hands the paste to the far
@@ -1389,7 +1392,9 @@ impl Terminal {
 			self.write(text.as_bytes());
 			return;
 		}
-		if self.screen().paste_events() {
+		let screen = self.screen();
+		let beside = flavors.is_empty() && screen.bracketed_paste() && screen.paste_unread();
+		if screen.paste_events() && !beside {
 			let data = paste_data(text, flavors);
 			let password = one_time_password();
 			for packet in

@@ -926,7 +926,7 @@ impl Looper {
 		while let Some(arrival) = self.state.ime.next_arrival() {
 			let event = match arrival {
 				ime::Arrival::Url(url) => Event::OpenUrl(url),
-				ime::Arrival::Files(files) => Event::Received(files),
+				ime::Arrival::Share(share) => Event::Received(share),
 			};
 			self.dispatch(event);
 		}

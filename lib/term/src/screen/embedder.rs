@@ -193,6 +193,13 @@ impl Screen {
 			.collect()
 	}
 
+	/// Whether the program has yet to read a paste [`Screen::paste_event`]
+	/// told it of.
+	#[must_use]
+	pub fn paste_unread(&self) -> bool {
+		self.host.clipboard.paste_unread()
+	}
+
 	/// Whether the program accepts drops (`OSC 72` `t=a`): the embedder only
 	/// needs to register the window as a drop target while this holds.
 	#[must_use]

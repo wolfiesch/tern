@@ -71,6 +71,15 @@ public final class ReceivedShareTest {
                 "long name fits: " + name.length());
     }
 
+    /** Text is trimmed and blank text is none; text types are told from the rest. */
+    private static void checkText() {
+        equal(ReceivedShare.text(" https://x.com/a/1\n"), "https://x.com/a/1", "shared link");
+        check(ReceivedShare.text(" \n") == null, "blank text is none");
+        check(ReceivedShare.text(null) == null, "no text is none");
+        check(ReceivedShare.isText("text/plain") && ReceivedShare.isText("TEXT/x-log"), "text types");
+        check(!ReceivedShare.isText("image/png") && !ReceivedShare.isText(null), "other types");
+    }
+
     /** Shares older than a day go when the next is made; younger ones stay. */
     private static void checkDirs() throws IOException {
         File root = Files.createTempDirectory("received").toFile();
@@ -123,6 +132,7 @@ public final class ReceivedShareTest {
     public static void main(String[] args) throws IOException {
         checkItems();
         checkNames();
+        checkText();
         checkDirs();
         System.out.println("Android received share regression passed");
     }

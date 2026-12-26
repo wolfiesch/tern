@@ -124,7 +124,7 @@ public final class StencilActivity extends NativeActivity {
     // until then, the launch link and the shares copied, oldest first, wait here.
     private boolean nativeReady;
     private String pendingUrl;
-    private final ArrayList<String[]> pendingReceived = new ArrayList<>();
+    private final ArrayList<Runnable> pendingReceived = new ArrayList<>();
     // The last intent whose link or shared images were forwarded: each delivery
     // is handled once.
     private Intent forwarded;
@@ -171,7 +171,7 @@ public final class StencilActivity extends NativeActivity {
 
     private static native void nativeOpenUrl(String url);
 
-    private static native void nativeReceived(String[] paths);
+    private static native void nativeReceived(String[] paths, String text);
 
     /** The system runs short of memory: the native loop lets go of what it can make again. */
     private static native void nativeMemoryShort();
@@ -799,8 +799,9 @@ public final class StencilActivity extends NativeActivity {
     }
 
     /**
-     * Copies the images a SEND or SEND_MULTIPLE intent shares into the cache for
-     * native code, once per delivery (UI thread; the copying runs off it).
+     * Hands native code the text a SEND or SEND_MULTIPLE intent shares and copies
+     * of its files in the cache, once per delivery (UI thread; the copying runs
+     * off it).
      */
     private void forwardReceived(Intent intent) {
         if (intent == null || intent == forwarded
@@ -814,8 +815,10 @@ public final class StencilActivity extends NativeActivity {
         }
         forwarded = intent;
         ArrayList<Uri> stream = new ArrayList<>();
-        // The sender's extras may hold anything: only links are taken.
+        String extra = null;
+        // The sender's extras may hold anything: only text and links are taken.
         try {
+            extra = ReceivedShare.text(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
             if (multiple) {
                 ArrayList<Uri> items = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
                 if (items != null) {
@@ -834,29 +837,45 @@ public final class StencilActivity extends NativeActivity {
         } catch (RuntimeException e) {
             Log.w(TAG, "cannot read a share's stream", e);
         }
+        final String text = extra;
+        final String type = intent.getType();
         ArrayList<Uri> clip = new ArrayList<>();
         ClipData data = intent.getClipData();
-        if (data != null) {
+        // Text's clip is only the picture its share sheet previews it with.
+        if (data != null && !ReceivedShare.isText(type)) {
             for (int i = 0; i < data.getItemCount(); i++) {
                 clip.add(data.getItemAt(i).getUri());
             }
         }
         final ArrayList<Uri> uris = ReceivedShare.items(stream, clip);
         if (uris.isEmpty()) {
-            Log.w(TAG, "a share carried no items");
+            if (text == null) {
+                Log.w(TAG, "a share carried no items");
+            } else {
+                deliverReceived(new String[0], text);
+            }
             return;
         }
-        final String type = intent.getType();
-        new Thread(() -> copyReceived(uris, type), "stencil-share").start();
+        new Thread(() -> copyReceived(uris, type, text), "stencil-share").start();
+    }
+
+    /** Hands a share to native code, now or once it is ready (UI thread). */
+    private void deliverReceived(String[] paths, String text) {
+        if (nativeReady) {
+            nativeReceived(paths, text);
+        } else {
+            pendingReceived.add(() -> nativeReceived(paths, text));
+        }
     }
 
     /**
-     * Copies the shared images at {@code uris} (the intent's type {@code type}) into a
-     * new share directory and hands their paths to native code on the UI thread;
-     * items that cannot be read are left out, and nothing is handed over when none
-     * could.
+     * Copies the shared images and text files at {@code uris} (the intent's type
+     * {@code type}) into a new share directory and hands their paths and the
+     * share's {@code text} (null: none) to native code on the UI thread; items that
+     * cannot be read are left out, and nothing is handed over when none could and
+     * there is no text.
      */
-    private void copyReceived(ArrayList<Uri> uris, String type) {
+    private void copyReceived(ArrayList<Uri> uris, String type, String text) {
         ContentResolver resolver = getContentResolver();
         PackageManager packages = getPackageManager();
         String own = getPackageName();
@@ -885,8 +904,8 @@ public final class StencilActivity extends NativeActivity {
                     continue;
                 }
                 String mime = FileMedia.offered(resolver.getType(uri), type);
-                if (mime != null && !FileMedia.image(mime)) {
-                    Log.w(TAG, "a share item is no image: " + mime);
+                if (mime != null && !FileMedia.image(mime) && !ReceivedShare.isText(mime)) {
+                    Log.w(TAG, "a share item is no image or text: " + mime);
                     continue;
                 }
                 String extension = FileMedia.extension(mime);
@@ -908,16 +927,12 @@ public final class StencilActivity extends NativeActivity {
         }
         if (paths.isEmpty()) {
             dir.delete();
-            return;
+            if (text == null) {
+                return;
+            }
         }
         final String[] received = paths.toArray(new String[0]);
-        runOnUiThread(() -> {
-            if (nativeReady) {
-                nativeReceived(received);
-            } else {
-                pendingReceived.add(received);
-            }
-        });
+        runOnUiThread(() -> deliverReceived(received, text));
     }
 
     /**
@@ -931,8 +946,8 @@ public final class StencilActivity extends NativeActivity {
             pendingUrl = null;
             nativeOpenUrl(url);
         }
-        for (String[] paths : pendingReceived) {
-            nativeReceived(paths);
+        for (Runnable deliver : pendingReceived) {
+            deliver.run();
         }
         pendingReceived.clear();
     }

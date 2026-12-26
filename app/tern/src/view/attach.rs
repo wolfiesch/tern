@@ -184,7 +184,7 @@ fn files(app: &mut Tern, _pane: u64, _: &[PathBuf], blobs: &[Blob]) {
 }
 
 /// Says `name` couldn't be attached, and `why`.
-fn failed(app: &mut Tern, name: &str, why: &str) {
+pub(super) fn failed(app: &mut Tern, name: &str, why: &str) {
 	stencil_kit::toast_level(
 		&mut app.ui,
 		ToastLevel::Error,

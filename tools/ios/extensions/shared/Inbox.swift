@@ -5,6 +5,7 @@
 //   Inbox/.<id>/           a share being written, which the app leaves alone
 //   Inbox/<id>/<n>/<name>  a complete share: its image n (0, 1, …, the order
 //                          the user picked them in) under the name it shows
+//   Inbox/<id>/text        its links and text, UTF-8, when it has any
 //
 // <id> is the share's time in milliseconds since 1970 as 15 digits, a dash
 // and a UUID, so names sort by time. A share is renamed from `.<id>` to <id>
@@ -19,6 +20,17 @@ enum Inbox {
 		/// The image could not be decoded or encoded as JPEG.
 		case transcode
 	}
+
+	/// What an attachment without an image is taken as.
+	enum Words {
+		/// A web link.
+		case link
+		/// Plain text.
+		case text
+	}
+
+	/// The most UTF-8 bytes of links and text one share takes.
+	static let textLimit = 1 << 20
 
 	/// The types kept as the provider has them, most preferred first. Others
 	/// (HEIC, TIFF, …) are transcoded to JPEG.
@@ -52,6 +64,31 @@ enum Inbox {
 			return nil
 		}
 		return (image, true)
+	}
+
+	/// What an attachment registering `types` is taken as when it has no
+	/// image: a link before its text. Nil for anything else (a file's own
+	/// URL is no link).
+	static func words(of types: [String]) -> Words? {
+		let types = types.compactMap(UTType.init)
+		if types.contains(where: { $0.conforms(to: .url) && !$0.conforms(to: .fileURL) }) {
+			return .link
+		}
+		return types.contains(where: { $0.conforms(to: .plainText) }) ? .text : nil
+	}
+
+	/// The links and text of one share as one text, a line each in the order
+	/// given. Apps often share a link beside text that holds it already: what
+	/// another part says is left out. Nil when nothing is left.
+	static func joined(_ parts: [String]) -> String? {
+		let parts = parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+		let kept = parts.enumerated().filter { index, part in
+			!part.isEmpty
+				&& !parts.enumerated().contains { other, text in
+					other != index && text.contains(part) && (text != part || other < index)
+				}
+		}
+		return kept.isEmpty ? nil : kept.map(\.element).joined(separator: "\n")
 	}
 
 	/// The name an image of `type` is shown by: the provider's `suggested`
@@ -110,7 +147,7 @@ enum Inbox {
 	}
 
 	/// A share being written. Its images may be added from several threads,
-	/// in any order.
+	/// in any order; its text from one.
 	final class Share {
 		let id: String
 		private let inbox: URL
@@ -145,6 +182,11 @@ enum Inbox {
 		func add(_ index: Int, transcoding source: CGImageSource, name: String) throws {
 			try Inbox.transcode(source, to: slot(index, name))
 			record(index, name)
+		}
+
+		/// Writes the share's links and text.
+		func write(text: String) throws {
+			try Data(text.utf8).write(to: staging.appendingPathComponent("text"))
 		}
 
 		/// Numbers the names shown twice (`Inbox.unique`) and hands the share

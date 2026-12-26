@@ -1962,8 +1962,8 @@ impl HasSystem for Tern {
 				return;
 			},
 			#[cfg(native)]
-			SystemEvent::Received(paths) => {
-				super::received::received(self, paths);
+			SystemEvent::Received(share) => {
+				super::received::received(self, share);
 				return;
 			},
 			// A browser tab never gets one: each page is its own instance.

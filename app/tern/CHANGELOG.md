@@ -13,6 +13,13 @@ versions (`src/changelog.rs`).
 
 ## Unreleased
 
+### Added
+
+#### iOS & Android
+
+- **Share links and text to Tern**: send a web page or selected text from another app to an agent chat, as you can with pictures
+- **New chat in the share chooser**: start an agent with what you share waiting in its prompt
+
 ## 1.0.4
 
 ### Added

@@ -26,7 +26,7 @@ use jni::{
 };
 
 use super::{field::FieldSync, input::VirtualKey};
-use crate::{EditCommand, TextField, input::utf16_to_byte};
+use crate::{EditCommand, ShareData, TextField, input::utf16_to_byte};
 
 /// The most Backspace or Delete presses one [`Edit::Delete`] side replays.
 const MAX_DELETE: usize = 64;
@@ -73,9 +73,9 @@ struct Pending {
 pub(super) enum Arrival {
 	/// A VIEW intent's link.
 	Url(String),
-	/// An `ACTION_SEND` or `ACTION_SEND_MULTIPLE` intent's images, as the
-	/// activity copied them into the cache.
-	Files(Vec<PathBuf>),
+	/// An `ACTION_SEND` or `ACTION_SEND_MULTIPLE` intent's text, and its
+	/// files as the activity copied them into the cache.
+	Share(ShareData),
 }
 
 /// Java callbacks can only enqueue work; they never enter the native UI.
@@ -199,7 +199,7 @@ impl Ime {
 					),
 					NativeMethod::from_raw_parts(
 						jni_str!("nativeReceived"),
-						jni_str!("([Ljava/lang/String;)V"),
+						jni_str!("([Ljava/lang/String;Ljava/lang/String;)V"),
 						native_received as *mut c_void,
 					),
 					NativeMethod::from_raw_parts(
@@ -473,12 +473,14 @@ extern "system" fn native_open_url<'local>(
 }
 
 /// Called only by StencilActivity.nativeReceived on its UI thread, once per
-/// `ACTION_SEND` or `ACTION_SEND_MULTIPLE` delivery any of whose images it
-/// copied: their absolute paths, in the sender's order.
+/// `ACTION_SEND` or `ACTION_SEND_MULTIPLE` delivery that holds text or any
+/// of whose files it copied: the files' absolute paths, in the sender's
+/// order, and the text (null: none).
 extern "system" fn native_received<'local>(
 	mut env: EnvUnowned<'local>,
 	_class: JClass<'local>,
 	paths: JObjectArray<'local, JString<'local>>,
+	text: JString<'local>,
 ) {
 	env.with_env(|env| -> jni::errors::Result<()> {
 		let Some(bridge) = BRIDGE.get() else {
@@ -490,8 +492,14 @@ extern "system" fn native_received<'local>(
 			let path = paths.get_element(env, at)?;
 			files.push(PathBuf::from(path.mutf8_chars(env)?.to_str().into_owned()));
 		}
-		tracing::debug!(files = files.len(), "share received");
-		if bridge.arrivals.send(Arrival::Files(files)).is_ok() {
+		let text = if text.is_null() {
+			None
+		} else {
+			Some(text.mutf8_chars(env)?.to_str().into_owned())
+		};
+		tracing::debug!(files = files.len(), text = text.is_some(), "share received");
+		let share = ShareData { text, files, ..ShareData::default() };
+		if bridge.arrivals.send(Arrival::Share(share)).is_ok() {
 			bridge.wake.wake();
 		}
 		Ok(())
